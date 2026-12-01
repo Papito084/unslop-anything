@@ -2169,26 +2169,23 @@ const rules = [
           if (/\.(?:tracking|kerning)\(\s*[1-9]/.test(around)) hits.push(m.index);
         }
       }
+      const capsText = (m) => {
+        const open = code.lastIndexOf("Text(", m.index);
+        if (open === -1 || m.index - open > 300) return false;
+        const window = code.slice(open, m.index + 400);
+        const close = closeIndex(window, 4);
+        if (close !== -1 && close < m.index - open) return false;
+        const lit = /^Text\(\s*(?:text\s*=\s*)?(["'])([^"'\n]*)\1\s*(\.(?:toUpperCase|uppercase)\s*\()?/.exec(window.slice(0, close === -1 ? undefined : close));
+        return !!lit && (!!lit[3] || (!/[a-z]/.test(lit[2]) && (lit[2].match(/[A-Z]/g) || []).length >= 3));
+      };
       if (stack === "dart") {
         for (const m of matches(/\bletterSpacing:\s*(\d+(?:\.\d+)?)/, code)) {
-          if (+m[1] < 1) continue;
-          const open = code.lastIndexOf("Text(", m.index);
-          if (open === -1 || m.index - open > 300) continue;
-          const around = code.slice(open, m.index + 80);
-          if (/\.toUpperCase\s*\(/.test(around) || /["'][^"'a-z\n]*[A-Z][^"'a-z\n]*[A-Z][^"'a-z\n]*[A-Z][^"'a-z\n]*["']/.test(around)) {
-            hits.push(m.index);
-          }
+          if (+m[1] >= 1 && capsText(m)) hits.push(m.index);
         }
       }
       if (stack === "kotlin") {
         for (const m of matches(/letterSpacing\s*=\s*(\d+(?:\.\d+)?)\.sp\b/, code)) {
-          if (+m[1] < 1) continue;
-          const open = code.lastIndexOf("Text(", m.index);
-          if (open === -1 || m.index - open > 300) continue;
-          const around = code.slice(open, m.index + 80);
-          if (/\.uppercase\s*\(/.test(around) || /"[^"a-z\n]*[A-Z][^"a-z\n]*[A-Z][^"a-z\n]*[A-Z][^"a-z\n]*"/.test(around)) {
-            hits.push(m.index);
-          }
+          if (+m[1] >= 1 && capsText(m)) hits.push(m.index);
         }
       }
       if (stack === "xml") {
