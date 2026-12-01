@@ -4140,3 +4140,39 @@ test("status-dot reads effective declarations within one CSS rule", () => {
   assert.strictEqual(dots("<span style='color:red; width:6px; height:6px; border-radius:50%'></span>", "a.html"), 1);
   assert.strictEqual(dots(`<div style="color:red; width:8px;"></div>\n<span style='color:red; width:8px; height:8px;'></span>\n<span style='color:red; border-radius:50%;'></span>`, "a.html"), 0);
 });
+
+test("icon-tile catches Jetpack Compose tinted rounded-square icons", () => {
+  const boxFlagged = scanSource(
+    `@Composable
+fun Row() {
+    Box(
+        modifier = Modifier.size(40.dp).background(MaterialTheme.colorScheme.primary.copy(alpha = 0.1f), RoundedCornerShape(10.dp)),
+        contentAlignment = Alignment.Center,
+    ) { Icon(Icons.Default.Bolt, contentDescription = null) }
+}`,
+    "Row.kt",
+  ).filter((f) => f.rule === "icon-tile");
+  assert.strictEqual(boxFlagged.length, 1);
+
+  const surfaceFlagged = scanSource(
+    `@Composable
+fun RowSurface() {
+    Surface(
+        modifier = Modifier.size(40.dp),
+        shape = RoundedCornerShape(10.dp),
+        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
+    ) { Icon(Icons.Default.Bolt, contentDescription = null) }
+}`,
+    "SurfaceRow.kt",
+  ).filter((f) => f.rule === "icon-tile");
+  assert.strictEqual(surfaceFlagged.length, 1);
+
+  assert.deepStrictEqual(
+    scanSource(
+      `Box(modifier = Modifier.size(40.dp).background(Color.Blue, CircleShape)) { Image(...) }
+Box(modifier = Modifier.size(40.dp).background(Color.Blue, RoundedCornerShape(10.dp))) { Icon(Icons.Default.Bolt, contentDescription = null) }`,
+      "Quiet.kt",
+    ).filter((f) => f.rule === "icon-tile"),
+    [],
+  );
+});
