@@ -2918,6 +2918,60 @@ test("tracked-caps-label catches leading-dot Tailwind tracking and rem letter-sp
   );
 });
 
+test("tracked-caps-label catches Jetpack Compose and Android XML tracked uppercase labels", () => {
+  const composeFlagged = scanSource(
+    `@Composable
+fun SectionLabel() {
+    Text(
+        text = "OVERVIEW",
+        style = MaterialTheme.typography.labelSmall,
+        letterSpacing = 1.5.sp,
+    )
+    Text(text = "Recent activity".uppercase(), letterSpacing = 2.sp)
+}`,
+    "Section.kt",
+  ).filter((f) => f.rule === "tracked-caps-label");
+  assert.strictEqual(composeFlagged.length, 2);
+
+  const xmlFlagged = scanSource(
+    `<TextView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
+    android:text="Overview"
+    android:textAllCaps="true"
+    android:letterSpacing="0.15" />`,
+    "res/layout/label.xml",
+  ).filter((f) => f.rule === "tracked-caps-label");
+  assert.strictEqual(xmlFlagged.length, 1);
+
+  assert.deepStrictEqual(
+    scanSource(
+      `Text(text = "OVERVIEW", letterSpacing = 0.5.sp)
+Text("FAQ")`,
+      "Quiet.kt",
+    ).filter((f) => f.rule === "tracked-caps-label"),
+    [],
+  );
+});
+
+test("tracked-caps-label catches Flutter tracked uppercase labels", () => {
+  const flagged = scanSource(
+    `Widget label() => Text('OVERVIEW', style: TextStyle(fontSize: 11, letterSpacing: 1.5, fontWeight: FontWeight.w600));
+Widget label2() => Text('Recent activity'.toUpperCase(), style: TextStyle(letterSpacing: 2));`,
+    "section.dart",
+  ).filter((f) => f.rule === "tracked-caps-label");
+  assert.strictEqual(flagged.length, 2);
+
+  assert.deepStrictEqual(
+    scanSource(
+      `Widget quiet1() => Text('OVERVIEW', style: TextStyle(letterSpacing: 0.5));
+Widget quiet2() => Text('FAQ');`,
+      "quiet.dart",
+    ).filter((f) => f.rule === "tracked-caps-label"),
+    [],
+  );
+});
+
 test("drawer-nav catches both line.3.horizontal and older line.horizontal.3 SF Symbols", () => {
   assert.deepStrictEqual(
     scanSource('Image(systemName: "line.3.horizontal")', "Menu.swift").map((f) => f.rule),
