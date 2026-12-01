@@ -4140,3 +4140,34 @@ test("status-dot reads effective declarations within one CSS rule", () => {
   assert.strictEqual(dots("<span style='color:red; width:6px; height:6px; border-radius:50%'></span>", "a.html"), 1);
   assert.strictEqual(dots(`<div style="color:red; width:8px;"></div>\n<span style='color:red; width:8px; height:8px;'></span>\n<span style='color:red; border-radius:50%;'></span>`, "a.html"), 0);
 });
+
+test("icon-tile catches SwiftUI tinted rounded-square systemName icons", () => {
+  const flagged = scanSource(
+    `struct Row: View {
+    var body: some View {
+        Image(systemName: "bolt.fill")
+            .foregroundStyle(.blue)
+            .frame(width: 40, height: 40)
+            .background(Color.blue.opacity(0.1))
+            .clipShape(RoundedRectangle(cornerRadius: 10))
+    }
+}`,
+    "Row.swift",
+  ).filter((f) => f.rule === "icon-tile");
+  assert.strictEqual(flagged.length, 1);
+
+  assert.deepStrictEqual(
+    scanSource(
+      `Image(systemName: "bolt.fill")
+    .frame(width: 40, height: 40)
+    .background(Color.blue)
+    .clipShape(RoundedRectangle(cornerRadius: 10))
+Image(systemName: "bolt.fill")
+    .frame(width: 100, height: 100)
+    .background(Color.blue.opacity(0.1))
+    .clipShape(RoundedRectangle(cornerRadius: 10))`,
+      "Quiet.swift",
+    ).filter((f) => f.rule === "icon-tile"),
+    [],
+  );
+});

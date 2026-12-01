@@ -1662,11 +1662,23 @@ const rules = [
     id: "icon-tile",
     family: "looks-generated",
     severity: "minor",
-    stacks: ["js", "web"],
+    stacks: ["js", "web", "swift"],
     message: "Icon in a tinted rounded square, the generated default for every row and feature card.",
     fix: "Put the icon inline in the text color, or drop it. Keep a tile only where the shape carries meaning, like an app icon.",
-    find({ code }) {
+    find({ code, stack }) {
       const hits = [];
+      if (stack === "swift") {
+        for (const m of matches(/\bImage\s*\(\s*systemName:/, code)) {
+          const nextImg = code.indexOf("Image(", m.index + 6);
+          const end = nextImg !== -1 ? Math.min(m.index + 280, nextImg) : m.index + 280;
+          const around = code.slice(m.index, end);
+          if (!/\.frame\s*\(\s*width:\s*(?:2[89]|[34]\d|5[0-6])(?:\.\d+)?\s*,\s*height:\s*(?:2[89]|[34]\d|5[0-6])(?:\.\d+)?\s*\)/.test(around)) continue;
+          if (!/\.background\s*\([^)\n]*(?:\.opacity\s*\(\s*0?\.(?:0[5-9]|1\d?|20?)\s*\)|\.(?:tertiary|quaternary)\b)/.test(around)) continue;
+          if (!/(?:\.clipShape\s*\(\s*(?:RoundedRectangle\s*\(|\.rect\s*\(\s*cornerRadius:)|\.cornerRadius\s*\()/.test(around)) continue;
+          hits.push(m.index);
+        }
+        return hits;
+      }
       for (const m of matches(/["'`][^"'`\n]{0,300}["'`]/, code)) {
         const c = m[0];
         if (!/\brounded-(?:md|lg|xl|2xl|3xl|full)\b/.test(c)) continue;
